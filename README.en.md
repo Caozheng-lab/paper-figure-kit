@@ -1,6 +1,7 @@
 # paper-figure-kit
 
 [![tests](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml/badge.svg)](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml)
+[![pypi](https://img.shields.io/pypi/v/paper-figure-kit.svg)](https://pypi.org/project/paper-figure-kit/)
 [![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -26,10 +27,8 @@ If you write papers with matplotlib, three things usually go wrong: Chinese/Japa
 
 ## Install
 
-Not on PyPI yet — install straight from GitHub (requires `git`):
-
 ```bash
-pip install "paper-figure-kit @ git+https://github.com/Caozheng-lab/paper-figure-kit.git"
+pip install paper-figure-kit
 ```
 
 For development:

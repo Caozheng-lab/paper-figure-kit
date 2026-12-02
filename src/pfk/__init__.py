@@ -6,6 +6,6 @@
     模板   plots.line_with_band()    8 类常用图，开箱即用
 """
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 from . import fonts, plots, style  # noqa: F401

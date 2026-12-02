@@ -1,6 +1,7 @@
 # paper-figure-kit
 
 [![tests](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml/badge.svg)](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml)
+[![pypi](https://img.shields.io/pypi/v/paper-figure-kit.svg)](https://pypi.org/project/paper-figure-kit/)
 [![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -26,11 +27,11 @@
 
 ## 安装
 
-还没发 PyPI，直接从 GitHub 装（`git` 必需）：
-
 ```bash
-pip install "paper-figure-kit @ git+https://github.com/Caozheng-lab/paper-figure-kit.git"
+pip install paper-figure-kit
 ```
+
+国内网络慢就加个镜像：`pip install paper-figure-kit -i https://pypi.tuna.tsinghua.edu.cn/simple`
 
 要改代码就用开发模式：
 
