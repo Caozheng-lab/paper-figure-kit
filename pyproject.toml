@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "paper-figure-kit"
 version = "0.2.0"
-description = "论文级图表工具箱：中文字体自动适配 + 期刊物理尺寸预设 + 8 类常用图模板"
-readme = "README.md"
+description = "Publication-ready matplotlib figures: CJK font autodetection, journal-correct physical sizes, 8 plot templates"
+readme = "README.en.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE"]

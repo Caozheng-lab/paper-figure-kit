@@ -3,6 +3,9 @@
 [![tests](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml/badge.svg)](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml)
 [![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/paper-figure-kit)](https://pypi.org/project/paper-figure-kit/)
+
+**中文** | [English](README.en.md)
 
 **论文级图表工具箱：中文字体自动适配 + 期刊物理尺寸预设 + 8 类常用图模板**
 
@@ -25,9 +28,15 @@
 ## 安装
 
 ```bash
+pip install paper-figure-kit
+```
+
+或从源码装：
+
+```bash
 git clone https://github.com/Caozheng-lab/paper-figure-kit.git
 cd paper-figure-kit
-pip install -e .
+pip install -e ".[dev]"
 ```
 
 装完先自检（会真的渲染一遍中文，捕获缺字警告）：
