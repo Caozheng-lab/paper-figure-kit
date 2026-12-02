@@ -30,6 +30,8 @@ KNOWN_NAMES: tuple[str, ...] = (
     "Songti SC",
     "Noto Sans CJK SC",
     "Noto Serif CJK SC",
+    "Noto Sans SC",
+    "Noto Serif SC",
     "Source Han Sans SC",
     "Source Han Sans CN",
     "Source Han Serif SC",
@@ -39,6 +41,13 @@ KNOWN_NAMES: tuple[str, ...] = (
     "AR PL UMing CN",
     "Alibaba PuHuiTi",
     "HarmonyOS Sans SC",
+    # Linux 上 fonts-noto-cjk 只给一个 .ttc 合集，matplotlib 读合集只认第 0 个字面，
+    # 家族名会落成 JP；字形是全球统一码，简繁日韩只是字形变体，先能用再谈偏好。
+    "Noto Sans CJK JP",
+    "Noto Sans CJK KR",
+    "Noto Sans CJK TC",
+    "Noto Sans CJK HK",
+    "Noto Serif CJK JP",
 )
 
 # 家族名没命中时，按文件名兜底
@@ -96,6 +105,11 @@ def _font_dirs() -> list[Path]:
         candidates += [
             Path("/usr/share/fonts"),
             Path("/usr/local/share/fonts"),
+            # Debian/Ubuntu 的字体包通常放进子目录，顶层只有一个空的 /usr/share/fonts
+            Path("/usr/share/fonts/opentype/noto"),
+            Path("/usr/share/fonts/truetype/noto"),
+            Path("/usr/share/fonts/opentype"),
+            Path("/usr/share/fonts/truetype"),
             Path.home() / ".fonts",
             Path.home() / ".local" / "share" / "fonts",
         ]
@@ -123,6 +137,19 @@ def _register_file(path: Path) -> Optional[str]:
     for entry in font_manager.fontManager.ttflist:
         if str(entry.fname).casefold() == target:
             return entry.name
+    return None
+
+
+def _locate_font_file(filename: str) -> Optional[Path]:
+    """在字体目录里按文件名找文件，允许向下两级（Debian 包常放在 .../opentype/noto/）。"""
+    for directory in _font_dirs():
+        direct = directory / filename
+        if direct.exists():
+            return direct
+        for pattern in (f"*/{filename}", f"*/*/{filename}"):
+            for hit in directory.glob(pattern):
+                if hit.is_file():
+                    return hit
     return None
 
 
@@ -157,12 +184,11 @@ def find(preferred: Optional[str] = None) -> tuple[str, Optional[Path]]:
 
     # 2）再按各平台字体目录 + 常见文件名兜底
     for name, filename in _FILE_CANDIDATES:
-        for directory in _font_dirs():
-            path = directory / filename
-            if path.exists():
-                registered = _register_file(path)
-                if registered:
-                    return registered, path
+        path = _locate_font_file(filename)
+        if path is not None:
+            registered = _register_file(path)
+            if registered:
+                return registered, path
 
     raise FontNotFoundError(_HELP)
 

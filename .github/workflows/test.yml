@@ -26,7 +26,14 @@ jobs:
         run: pip install -e ".[dev]"
 
       - name: Test
-        run: pytest -q
+        run: |
+          set -o pipefail
+          pytest -q 2>&1 | tee /tmp/pytest.log || {
+            echo "::error::pytest failed on Python ${{ matrix.python-version }}"
+            grep -E "^(FAILED|ERROR)" /tmp/pytest.log | head -20 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "^(E  |E$|.*Error:)" /tmp/pytest.log | head -20 | while IFS= read -r line; do echo "::warning::$line"; done
+            exit 1
+          }
 
       - name: Smoke test the CLI
         run: |
