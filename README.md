@@ -3,7 +3,6 @@
 [![tests](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml/badge.svg)](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml)
 [![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 
 **中文** | [English](README.en.md)
 
@@ -149,6 +148,8 @@ fig, ax = plots.heatmap(matrix, x_labels, y_labels, cbar_label="覆盖率")
 ## 常见问题
 
 **满屏方块字**：`pfk doctor` 看一下有没有检测到中文字体；没有就装思源黑体（[下载](https://github.com/adobe-fonts/source-han-sans/releases)），或 `pfk fonts --add "路径/字体.otf"`。
+
+**Linux 服务器**：`apt install fonts-noto-cjk` 就够了。这个包装的是 `NotoSansCJK-Regular.ttc` 合集，matplotlib 读合集会展开成 `Noto Sans CJK SC/JP/KR/TC/HK` 五个家族名，工具会自动认其中一个（优先 SC），不用手写 `font.sans-serif`。
 
 **投稿要求嵌入字体**：默认已经是 `pdf.fonttype=42`（TrueType 嵌入），不要改成 3（Type 3 不嵌入，会被退稿）。
 
