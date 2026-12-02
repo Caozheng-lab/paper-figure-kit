@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paper-figure-kit"
+version = "0.1.0"
+description = "论文级图表工具箱：中文字体自动适配 + 期刊物理尺寸预设 + 8 类常用图模板"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Caozheng-lab" }]
+keywords = ["matplotlib", "chinese-font", "paper", "figure", "visualization"]
+dependencies = [
+    "matplotlib>=3.6",
+    "numpy>=1.21",
+]
+
+[project.urls]
+Homepage = "https://github.com/Caozheng-lab/paper-figure-kit"
+
+[project.scripts]
+pfk = "pfk.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

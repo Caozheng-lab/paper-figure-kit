@@ -1,0 +1,409 @@
+"""8 类常用论文图模板。
+
+每个函数都返回 (fig, ax)，内部已经套好物理尺寸与中文字体，
+用法就是「传数据 → 保存」，不需要记 rcParams。
+"""
+
+from __future__ import annotations
+
+from typing import Mapping, Sequence
+
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
+from matplotlib.patches import Circle
+
+from . import style
+
+ArrayLike = Sequence[float] | np.ndarray
+
+
+def _colors() -> list[str]:
+    return list(plt.rcParams["axes.prop_cycle"].by_key()["color"])
+
+
+def _figure(ax: Axes | None, preset: str | style.Preset, **kwargs) -> tuple[Figure, Axes]:
+    if ax is not None:
+        return ax.figure, ax
+    return style.new_figure(preset, **kwargs)
+
+
+def line_with_band(
+    x: ArrayLike,
+    series: Mapping[str, ArrayLike],
+    band: Mapping[str, ArrayLike] | None = None,
+    *,
+    xlabel: str = "",
+    ylabel: str = "",
+    title: str = "",
+    preset: str | style.Preset = "cn-thesis",
+    ax: Axes | None = None,
+    mark_last: bool = True,
+    band_alpha: float = 0.16,
+    logy: bool = False,
+) -> tuple[Figure, Axes]:
+    """带误差带的折线图：收敛曲线、多次实验的均值±标准差。
+
+    series: {图例名: y 数组}；band: {图例名: 标准差数组}，可选。
+    """
+    fig, ax = _figure(ax, preset)
+    colors = _colors()
+    x = np.asarray(x, dtype=float)
+
+    for i, (label, y) in enumerate(series.items()):
+        color = colors[i % len(colors)]
+        y = np.asarray(y, dtype=float)
+        ax.plot(x, y, color=color, label=label)
+
+        if band and label in band:
+            s = np.asarray(band[label], dtype=float)
+            ax.fill_between(x, y - s, y + s, color=color, alpha=band_alpha, linewidth=0)
+
+        if mark_last:
+            ax.plot(x[-1], y[-1], "o", ms=3.2, color=color, clip_on=False)
+
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    if title:
+        ax.set_title(title)
+    if logy:
+        ax.set_yscale("log")
+    ax.legend(loc="best")
+    return fig, ax
+
+
+def grouped_bar(
+    categories: Sequence[str],
+    series: Mapping[str, ArrayLike],
+    *,
+    xlabel: str = "",
+    ylabel: str = "",
+    title: str = "",
+    preset: str | style.Preset = "cn-thesis",
+    ax: Axes | None = None,
+    value_fmt: str | None = "{:.3f}",
+) -> tuple[Figure, Axes]:
+    """分组柱状对比：两种算法 / 三个场景的指标对照。"""
+    fig, ax = _figure(ax, preset)
+    colors = _colors()
+    n = len(series)
+    width = 0.8 / n
+    x = np.arange(len(categories))
+    top = 0.0
+
+    for i, (label, values) in enumerate(series.items()):
+        values = np.asarray(values, dtype=float)
+        top = max(top, float(values.max()))
+        bars = ax.bar(
+            x + (i - (n - 1) / 2) * width,
+            values,
+            width * 0.9,
+            label=label,
+            color=colors[i % len(colors)],
+            edgecolor="white",
+            linewidth=0.5,
+        )
+        if value_fmt:
+            for bar, value in zip(bars, values):
+                ax.text(
+                    bar.get_x() + bar.get_width() / 2,
+                    value,
+                    value_fmt.format(value),
+                    ha="center",
+                    va="bottom",
+                    fontsize=plt.rcParams["font.size"] - 1.5,
+                )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(categories)
+    ax.set_ylim(top=top * 1.14)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    if title:
+        ax.set_title(title)
+    ax.legend(loc="best")
+    return fig, ax
+
+
+def heatmap(
+    matrix: ArrayLike,
+    x_labels: Sequence[str],
+    y_labels: Sequence[str],
+    *,
+    xlabel: str = "",
+    ylabel: str = "",
+    cbar_label: str = "",
+    preset: str | style.Preset = "cn-thesis",
+    ax: Axes | None = None,
+    fmt: str = "{:.3f}",
+    cmap: str | None = None,
+    vmin: float | None = None,
+    vmax: float | None = None,
+) -> tuple[Figure, Axes]:
+    """参数敏感性热力图（如 pm × pdf 网格）。"""
+    fig, ax = _figure(ax, preset)
+    data = np.asarray(matrix, dtype=float)
+
+    image = ax.imshow(
+        data,
+        cmap=cmap or plt.rcParams["image.cmap"],
+        aspect="auto",
+        vmin=vmin,
+        vmax=vmax,
+    )
+    ax.set_xticks(np.arange(len(x_labels)))
+    ax.set_yticks(np.arange(len(y_labels)))
+    ax.set_xticklabels(x_labels)
+    ax.set_yticklabels(y_labels)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+
+    colorbar = fig.colorbar(image, ax=ax, fraction=0.046, pad=0.03)
+    ax.grid(False)  # 热力图上叠网格线会干扰读数
+    if cbar_label:
+        colorbar.set_label(cbar_label)
+    colorbar.outline.set_linewidth(0.6)
+
+    low, high = float(data.min()), float(data.max())
+    span = (high - low) or 1.0
+    for i in range(data.shape[0]):
+        for j in range(data.shape[1]):
+            value = data[i, j]
+            ax.text(
+                j,
+                i,
+                fmt.format(value),
+                ha="center",
+                va="center",
+                fontsize=plt.rcParams["font.size"] - 1,
+                color="white" if (value - low) / span > 0.62 else "#333333",
+            )
+
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.tick_params(length=0)
+    return fig, ax
+
+
+def dual_axis(
+    x: ArrayLike,
+    left: Mapping[str, ArrayLike],
+    right: Mapping[str, ArrayLike],
+    *,
+    xlabel: str = "",
+    left_label: str = "",
+    right_label: str = "",
+    title: str = "",
+    preset: str | style.Preset = "cn-thesis",
+    ax: Axes | None = None,
+) -> tuple[Figure, Axes]:
+    """双 y 轴：左边看覆盖率，右边看耗时/节点数这类不同量纲的指标。"""
+    fig, ax = _figure(ax, preset)
+    colors = _colors()
+    twin = ax.twinx()
+    handles = []
+
+    for i, (label, y) in enumerate(left.items()):
+        h, = ax.plot(np.asarray(x, float), np.asarray(y, float), color=colors[i % len(colors)], label=label)
+        handles.append(h)
+    ax.set_ylabel(left_label)
+
+    offset = len(left)
+    for i, (label, y) in enumerate(right.items()):
+        h, = twin.plot(
+            np.asarray(x, float),
+            np.asarray(y, float),
+            color=colors[(offset + i) % len(colors)],
+            linestyle="--",
+            label=label,
+        )
+        handles.append(h)
+    twin.set_ylabel(right_label)
+
+    ax.set_xlabel(xlabel)
+    if title:
+        ax.set_title(title)
+
+    labels = [h.get_label() for h in handles]
+    ax.legend(handles, labels, loc="upper left")
+    return fig, ax
+
+
+def errorbar_line(
+    x: ArrayLike,
+    series: Mapping[str, ArrayLike],
+    err: Mapping[str, ArrayLike],
+    *,
+    xlabel: str = "",
+    ylabel: str = "",
+    title: str = "",
+    preset: str | style.Preset = "ieee-single",
+    ax: Axes | None = None,
+    capsize: float = 2.0,
+) -> tuple[Figure, Axes]:
+    """带误差棒的折线：小样本实验、多种方法横向对比。"""
+    fig, ax = _figure(ax, preset)
+    colors = _colors()
+    x = np.asarray(x, dtype=float)
+
+    for i, (label, y) in enumerate(series.items()):
+        ax.errorbar(
+            x,
+            np.asarray(y, dtype=float),
+            yerr=np.asarray(err[label], dtype=float),
+            fmt="-o",
+            ms=3.2,
+            lw=plt.rcParams["lines.linewidth"],
+            capsize=capsize,
+            elinewidth=0.7,
+            color=colors[i % len(colors)],
+            label=label,
+        )
+
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    if title:
+        ax.set_title(title)
+    ax.legend(loc="best")
+    return fig, ax
+
+
+def grid_subplots(
+    nrows: int,
+    ncols: int,
+    *,
+    preset: str | style.Preset = "ieee-double",
+    width_scale: float = 1.0,
+    height: float | None = None,
+    sharex: bool = False,
+    sharey: bool = False,
+    **subplots_kw,
+) -> tuple[Figure, np.ndarray]:
+    """多子图：一次建好，返回展平后的 axes 数组。"""
+    p = style.get_preset(preset)
+    width = p.width * width_scale
+    height = height if height is not None else p.height * nrows * 0.85
+    fig, axes = plt.subplots(
+        nrows,
+        ncols,
+        figsize=(width, height),
+        layout="constrained",
+        sharex=sharex,
+        sharey=sharey,
+        **subplots_kw,
+    )
+    return fig, np.atleast_1d(axes).ravel()
+
+
+def scatter_fit(
+    x: ArrayLike,
+    y: ArrayLike,
+    *,
+    xlabel: str = "",
+    ylabel: str = "",
+    degree: int = 1,
+    preset: str | style.Preset = "cn-thesis",
+    ax: Axes | None = None,
+    note: str | None = None,
+    marker_alpha: float = 0.7,
+) -> tuple[Figure, Axes]:
+    """散点 + 拟合线 + R² 注记：相关性分析一张图说清。"""
+    fig, ax = _figure(ax, preset)
+    colors = _colors()
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+
+    ax.scatter(x, y, s=16, alpha=marker_alpha, color=colors[0], edgecolor="none", label="样本")
+
+    coef = np.polyfit(x, y, degree)
+    xx = np.linspace(x.min(), x.max(), 200)
+    ax.plot(xx, np.polyval(coef, xx), color=colors[1], lw=1.2, label="拟合曲线")
+
+    fitted = np.polyval(coef, x)
+    ss_res = float(((y - fitted) ** 2).sum())
+    ss_tot = float(((y - y.mean()) ** 2).sum())
+    r2 = 1 - ss_res / ss_tot if ss_tot else 1.0
+
+    if note is None:
+        if degree == 1:
+            note = f"y = {coef[0]:.3f}x {coef[1]:+.3f}\n$R^2$ = {r2:.3f}"
+        else:
+            note = f"{degree} 阶拟合\n$R^2$ = {r2:.3f}"
+
+    ax.text(
+        0.04,
+        0.95,
+        note,
+        transform=ax.transAxes,
+        va="top",
+        ha="left",
+        fontsize=plt.rcParams["font.size"] - 1,
+        bbox=dict(facecolor="white", edgecolor="#cccccc", linewidth=0.5, alpha=0.92, pad=3),
+    )
+
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.legend(loc="lower right")
+    return fig, ax
+
+
+def deployment_map(
+    candidates: ArrayLike,
+    grid: ArrayLike,
+    chosen: Sequence[int],
+    *,
+    reach: float = 3.2,
+    xlabel: str = "",
+    ylabel: str = "",
+    title: str = "",
+    preset: str | style.Preset = "cn-thesis",
+    ax: Axes | None = None,
+    annotations: Sequence[Mapping[str, object]] | None = None,
+) -> tuple[Figure, Axes]:
+    """部署示意图：候选位置 + 已选节点 + 感知半径 + 中文标注。
+
+    annotations 例：[{"index": 12, "text": "最优节点", "xytext": (0.7, 0.85)}]
+    """
+    fig, ax = _figure(ax, preset)
+    colors = _colors()
+    cand = np.asarray(candidates, dtype=float)
+    pts = np.asarray(grid, dtype=float)
+    picked = np.asarray(chosen, dtype=int)
+
+    ax.scatter(pts[:, 0], pts[:, 1], s=9, marker="s", color="#cfcfcf", linewidth=0, label="监测点")
+    ax.scatter(
+        cand[:, 0], cand[:, 1], s=36, facecolor="white",
+        edgecolor=colors[1], linewidth=0.9, label="候选位置", zorder=2,
+    )
+
+    for idx in picked:
+        ax.add_patch(
+            Circle(cand[idx], reach, facecolor=colors[0], alpha=0.10, linewidth=0, clip_on=True)
+        )
+    ax.scatter(
+        cand[picked, 0], cand[picked, 1], s=44, color=colors[0],
+        edgecolor="white", linewidth=0.7, label="已部署节点", zorder=3,
+    )
+
+    ax.set_xlim(cand[:, 0].min() - 0.8, cand[:, 0].max() + 0.8)
+    ax.set_ylim(cand[:, 1].min() - 0.8, cand[:, 1].max() + 0.8)
+
+    for item in annotations or []:
+        ax.annotate(
+            str(item["text"]),
+            xy=tuple(cand[int(item["index"])]),
+            xytext=item.get("xytext"),
+            textcoords="axes fraction",
+            fontsize=plt.rcParams["font.size"] - 1,
+            arrowprops=dict(arrowstyle="->", lw=0.7, color="#555555", shrinkB=4),
+            bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1.5),
+        )
+
+    ax.set_aspect("equal")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    if title:
+        ax.set_title(title)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=3, frameon=False)
+    return fig, ax
