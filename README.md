@@ -1,10 +1,16 @@
 # paper-figure-kit
 
+[![tests](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml/badge.svg)](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml)
+[![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 **论文级图表工具箱：中文字体自动适配 + 期刊物理尺寸预设 + 8 类常用图模板**
 
 用 matplotlib 画中文论文图，通常要踩三个坑：中文变方块、图的宽度不合投稿要求、每种图都要重调一遍 `rcParams`。这个工具把三件事一次解决——`pip install` 之后两行代码出图，尺寸按 IEEE 单栏 / 双栏 / 国内学位论文正文宽自动算好，字号线宽随之联动。
 
-![收敛曲线](figures/01_convergence.png)
+![8 个模板总览](docs/overview.png)
+
+> 上面 8 张图由 `pfk gallery` 一条命令生成，全部是固定种子的合成数据，换成自己的即可。
 
 ## 它解决什么
 
@@ -13,6 +19,7 @@
 | 中文渲染成方块 | 到处抄 `plt.rcParams['font.sans-serif']=['SimHei']`，换台机器又失效 | 跨平台自动探测中文字体，找不到给出可执行的修复步骤 |
 | 图宽不合投稿要求 | 手动试 `figsize`，缩放后被编辑打回 | `ieee-single`(3.5 in)、`ieee-double`(7.16 in)、`cn-thesis`(14 cm) 预设 |
 | 字体没嵌入 PDF | 投稿系统提示 "fonts not embedded" | 默认 `pdf.fonttype=42`，矢量图字体强制嵌入 |
+| 导出宽度被裁剪 | `bbox_inches="tight"` 把 3.5 in 裁成 3.36 in，排版对不上 | 默认不做 tight 裁剪，导出宽度严格等于预设 |
 | 每种图重新写一遍 | 复制粘贴旧脚本 | 8 个模板函数，传数据就出图 |
 
 ## 安装
@@ -64,6 +71,21 @@ style.save(fig, "figures/convergence")  # 3. 同时出 300 dpi PNG + 矢量 PDF
 
 配色内置三套：`okabe-ito`（色盲友好，默认）、`muted`、`mono`。
 
+### 尺寸是真的"严格"
+
+很多模板默认 `savefig.bbox="tight"`，会把空白边裁掉——导出的 PNG 看着更满，但宽度已经不是 3.5 in 了，往 LaTeX / Word 里一插，字号和行宽全对不上。
+
+这里默认**不裁剪**：
+
+```python
+preset = style.apply("ieee-single")      # 3.5 × 2.4 in，8 pt
+fig, ax = style.new_figure("ieee-single")
+...
+style.save(fig, "fig1")                  # 300 dpi → PNG 精确 1050 px 宽
+```
+
+`1050 px ÷ 300 dpi = 3.5 in`，分毫不差。确实想裁掉多余留白时再显式加 `style.apply(..., tight=True)` 或 `style.save(..., tight=True)`，并且自己承担宽度变化。
+
 ## 八个模板
 
 | 函数 | 用途 | 示例 |
@@ -77,20 +99,15 @@ style.save(fig, "figures/convergence")  # 3. 同时出 300 dpi PNG + 矢量 PDF
 | `scatter_fit` | 散点 + 拟合线 + R² 注记 | 图 7 |
 | `deployment_map` | 部署示意图，感知半径 + 中文标注 | 图 8 |
 
-### 全部示例
+### 单张示例
 
-一条命令重新生成下面 8 张图（数据为固定种子的合成数据，换成自己的即可）：
+一条命令重新生成上述 8 张图（数据为固定种子的合成数据，换成自己的即可）：
 
 ```bash
 pfk gallery --out figures
 ```
 
-| | |
-|---|---|
-| ![收敛曲线](figures/01_convergence.png) 均值 ± 标准差 + 关键点标注 | ![分组柱](figures/02_grouped_bar.png) 分组柱状对比 |
-| ![热力图](figures/03_heatmap.png) 参数敏感性（3×3 网格） | ![双轴](figures/04_dual_axis.png) 覆盖率 / 耗时不含量纲混用 |
-| ![误差棒](figures/05_errorbar.png) IEEE 单栏 3.5 in，8 pt | ![多子图](figures/06_subplots.png) IEEE 双栏通栏 2×2 |
-| ![散点拟合](figures/07_scatter_fit.png) 拟合 + R² 注记 | ![部署图](figures/08_deployment.png) 感知半径 + 中文标注 |
+单张看细节可以直接打开 `figures/01_convergence.png` … `figures/08_deployment.png`，每张都同时有 `.png`（预览）和 `.pdf`（投稿矢量）。
 
 ## 命令行
 
@@ -128,7 +145,9 @@ fig, ax = plots.heatmap(matrix, x_labels, y_labels, cbar_label="覆盖率")
 
 **中文和数学符号混排**：中文字体只管汉字，`$R^2$` 这类公式走 mathtext，已验证可共存；`axes.unicode_minus=False` 解决负号变方块。
 
-**图放进 Word 后被拉伸**：按目标宽度生成（`cn-thesis` 就是 14 cm），插入 Word 后不要再拖拽改尺寸，否则字号就乱了。
+**图放进 Word 后被拉伸**：按目标宽度生成（`cn-thesis` 就是 14 cm），插入 Word 后不要再拖拽改尺寸，否则字号就乱了。导出默认不裁剪（`bbox_inches=None`），PNG 宽度就是物理宽度；不要手动加 `tight_layout` + 裁剪，那是把尺寸搞丢的第一步。
+
+**想要更"满"的构图**：`style.apply(..., tight=True)` 或 `style.save(..., tight=True)` 会裁掉留白，但请自己确认最终宽度仍符合投稿要求。
 
 ## 目录结构
 
@@ -136,14 +155,18 @@ fig, ax = plots.heatmap(matrix, x_labels, y_labels, cbar_label="覆盖率")
 paper-figure-kit/
 ├── src/pfk/
 │   ├── fonts.py      # 跨平台字体探测、注册、诊断
-│   ├── style.py      # 尺寸预设、配色、保存（PNG + PDF）
+│   ├── style.py      # 尺寸预设、配色、保存（PNG + PDF，严格物理尺寸）
 │   ├── plots.py      # 8 个图模板
 │   ├── gallery.py    # 示例图数据与生成逻辑
 │   └── cli.py        # pfk 命令
 ├── examples/quickstart.py
 ├── figures/          # 示例图（可直接引用到 README / 论文）
+├── docs/overview.png # 8 图总览（tools/make_overview.py 生成）
+├── tests/            # pytest：尺寸精度 / 模板 / 字体配置
 └── pyproject.toml
 ```
+
+测试：`pip install -e ".[dev]" && pytest -q`（8 个用例，无显示器也能跑，CI 用 Github Actions 跑 3.9 / 3.12）。
 
 ## 说明
 

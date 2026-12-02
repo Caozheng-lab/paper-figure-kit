@@ -89,11 +89,12 @@ def apply(
     font: str | None = None,
     grid: bool = True,
     despine: bool = True,
-    tight: bool = True,
+    tight: bool = False,
 ) -> Preset:
     """应用一整套样式：中文字体 + 物理尺寸 + 字号 + 配色。
 
     在画图前调用一次即可，返回所用预设，方便后续取 figsize。
+    tight=True 会裁掉多余留白，但导出宽度就不再严格等于预设宽度。
     """
     p = get_preset(preset)
     fonts.setup(font)
@@ -103,7 +104,8 @@ def apply(
             "figure.figsize": (p.width, p.height),
             "figure.dpi": 120,
             "savefig.dpi": p.dpi,
-            "savefig.bbox": "tight" if tight else "standard",
+            # 关键：默认不裁剪。投稿要求 3.5 in 宽，裁剪后就不是 3.5 in 了
+            "savefig.bbox": "tight" if tight else None,
             "savefig.pad_inches": 0.02,
             "font.size": p.base_font,
             "axes.titlesize": p.base_font + 1,
@@ -184,10 +186,13 @@ def save(
     formats: Iterable[str] = ("png", "pdf"),
     dpi: int | None = None,
     transparent: bool = False,
+    tight: bool | None = None,
 ) -> list[Path]:
     """保存图：默认同时出 PNG（预览）+ PDF（投稿矢量）。
 
     path 给 stem（不带后缀）时按 formats 逐个写；带后缀时只写该格式。
+    tight=None 跟随全局设置（默认不裁剪，保证物理尺寸精确）；
+    tight=False 即使全局开了裁剪也强制保持画布尺寸。
     """
     target = Path(path)
     written: list[Path] = []
@@ -199,10 +204,12 @@ def save(
 
     for t in targets:
         t.parent.mkdir(parents=True, exist_ok=True)
+        bbox = "tight" if tight else (None if tight is False else rcParams["savefig.bbox"])
         fig.savefig(
             t,
             dpi=dpi if dpi is not None else rcParams["savefig.dpi"],
             transparent=transparent,
+            bbox_inches=bbox,
         )
         written.append(t)
 

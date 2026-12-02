@@ -136,6 +136,11 @@ def find(preferred: Optional[str] = None) -> tuple[str, Optional[Path]]:
         if family:
             return preferred, family
 
+        # 显式指定的也可能是不含中文的字体（比如英文论文统一用 Times），照办
+        for entry in font_manager.fontManager.ttflist:
+            if entry.name == preferred:
+                return preferred, Path(entry.fname)
+
         path = Path(preferred)
         if path.exists():
             name = _register_file(path)
