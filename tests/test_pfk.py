@@ -75,6 +75,35 @@ def test_gallery_generates_all_files(tmp_path):
         assert png.stat().st_size > 1000
 
 
+def test_grouped_bar_handles_all_negative():
+    style.apply("cn-thesis")
+    fig, ax = plots.grouped_bar(["a", "b"], {"负值 A": [-1.0, -2.0], "负值 B": [-3.0, -4.0]})
+    low, high = ax.get_ylim()
+    assert low < -4.0
+    assert high <= 0.0
+
+
+def test_cjk_renders_without_missing_glyphs():
+    """真正渲染一遍中文并捕获缺字警告，避免"测试通过但满屏方块"。"""
+    import warnings
+
+    if not fonts.available():
+        pytest.skip("本机没有中文字体")
+
+    style.apply("cn-thesis")
+    fig, ax = style.new_figure("cn-thesis")
+    ax.set_title("覆盖率对比")
+    ax.set_xlabel("迭代代数")
+    ax.text(0.5, 0.5, "中文渲染")
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fig.canvas.draw()
+
+    messages = [str(w.message) for w in caught]
+    assert not any("missing from font" in m or "Glyph" in m for m in messages), messages
+
+
 def test_font_list_is_a_list():
     found = fonts.available()
     assert isinstance(found, list)

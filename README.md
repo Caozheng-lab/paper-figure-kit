@@ -3,7 +3,7 @@
 [![tests](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml/badge.svg)](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml)
 [![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![PyPI](https://img.shields.io/pypi/v/paper-figure-kit)](https://pypi.org/project/paper-figure-kit/)
+[![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 
 **中文** | [English](README.en.md)
 
@@ -27,11 +27,13 @@
 
 ## 安装
 
+还没发 PyPI，直接从 GitHub 装（`git` 必需）：
+
 ```bash
-pip install paper-figure-kit
+pip install "paper-figure-kit @ git+https://github.com/Caozheng-lab/paper-figure-kit.git"
 ```
 
-或从源码装：
+要改代码就用开发模式：
 
 ```bash
 git clone https://github.com/Caozheng-lab/paper-figure-kit.git
@@ -175,7 +177,7 @@ paper-figure-kit/
 └── pyproject.toml
 ```
 
-测试：`pip install -e ".[dev]" && pytest -q`（8 个用例，无显示器也能跑，CI 用 Github Actions 跑 3.9 / 3.12）。
+测试：`pip install -e ".[dev]" && pytest -q`（10 个用例，含中文缺字检测，无显示器也能跑，CI 用 Github Actions 跑 3.9 / 3.12）。
 
 ## 说明
 

@@ -1,12 +1,13 @@
 """8 类常用论文图模板。
 
-每个函数都返回 (fig, ax)，内部已经套好物理尺寸与中文字体，
-用法就是「传数据 → 保存」，不需要记 rcParams。
+每个函数都返回 (fig, ax)。模板负责「画布尺寸」与「图形内容」；
+字体、字号、坐标轴样式属于全局 rcParams，请先调用一次 `style.apply(preset)`
+（`pfk gallery` 内部已经这么做）。不调用也能出图，但中文可能缺字、字号是默认的 10 pt。
 """
 
 from __future__ import annotations
 
-from typing import Mapping, Sequence
+from typing import Mapping, Sequence, Union
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -16,7 +17,9 @@ from matplotlib.patches import Circle
 
 from . import style
 
-ArrayLike = Sequence[float] | np.ndarray
+# 注意：3.9 上 `Sequence[float] | np.ndarray` 在模块级求值会抛 TypeError
+# （from __future__ import annotations 只对注解生效），必须用 typing.Union。
+ArrayLike = Union[Sequence[float], np.ndarray]
 
 
 def _colors() -> list[str]:
@@ -90,11 +93,14 @@ def grouped_bar(
     n = len(series)
     width = 0.8 / n
     x = np.arange(len(categories))
-    top = 0.0
 
-    for i, (label, values) in enumerate(series.items()):
-        values = np.asarray(values, dtype=float)
-        top = max(top, float(values.max()))
+    arrays = {label: np.asarray(values, dtype=float) for label, values in series.items()}
+    vmax = max([0.0] + [float(a.max()) for a in arrays.values() if a.size])
+    vmin = min([0.0] + [float(a.min()) for a in arrays.values() if a.size])
+    span = (vmax - vmin) or 1.0
+    pad = span * 0.12
+
+    for i, (label, values) in enumerate(arrays.items()):
         bars = ax.bar(
             x + (i - (n - 1) / 2) * width,
             values,
@@ -105,19 +111,24 @@ def grouped_bar(
             linewidth=0.5,
         )
         if value_fmt:
+            offset = span * 0.03
             for bar, value in zip(bars, values):
                 ax.text(
                     bar.get_x() + bar.get_width() / 2,
-                    value,
+                    value + (offset if value >= 0 else -offset),
                     value_fmt.format(value),
                     ha="center",
-                    va="bottom",
+                    va="bottom" if value >= 0 else "top",
                     fontsize=plt.rcParams["font.size"] - 1.5,
                 )
 
     ax.set_xticks(x)
     ax.set_xticklabels(categories)
-    ax.set_ylim(top=top * 1.14)
+    # 全负值时 top 不能只是"最大值 * 1.14"，否则上下限会翻过来
+    ax.set_ylim(
+        vmin - (pad if vmin < 0 else 0),
+        vmax + (pad if vmax > 0 else 0),
+    )
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     if title:
@@ -165,11 +176,12 @@ def heatmap(
         colorbar.set_label(cbar_label)
     colorbar.outline.set_linewidth(0.6)
 
-    low, high = float(data.min()), float(data.max())
-    span = (high - low) or 1.0
     for i in range(data.shape[0]):
         for j in range(data.shape[1]):
             value = data[i, j]
+            # 文字颜色跟着 cmap 的实际亮度走，换配色也不会出现白字压浅色块
+            rgba = image.cmap(image.norm(value))
+            luminance = 0.299 * rgba[0] + 0.587 * rgba[1] + 0.114 * rgba[2]
             ax.text(
                 j,
                 i,
@@ -177,7 +189,7 @@ def heatmap(
                 ha="center",
                 va="center",
                 fontsize=plt.rcParams["font.size"] - 1,
-                color="white" if (value - low) / span > 0.62 else "#333333",
+                color="white" if luminance < 0.55 else "#333333",
             )
 
     for spine in ax.spines.values():

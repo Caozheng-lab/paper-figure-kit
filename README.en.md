@@ -3,7 +3,7 @@
 [![tests](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml/badge.svg)](https://github.com/Caozheng-lab/paper-figure-kit/actions/workflows/test.yml)
 [![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![PyPI](https://img.shields.io/pypi/v/paper-figure-kit)](https://pypi.org/project/paper-figure-kit/)
+[![python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
 
 **[中文](README.md)** | English
 
@@ -27,11 +27,13 @@ If you write papers with matplotlib, three things usually go wrong: Chinese/Japa
 
 ## Install
 
+Not on PyPI yet — install straight from GitHub (requires `git`):
+
 ```bash
-pip install paper-figure-kit
+pip install "paper-figure-kit @ git+https://github.com/Caozheng-lab/paper-figure-kit.git"
 ```
 
-Or from source:
+For development:
 
 ```bash
 git clone https://github.com/Caozheng-lab/paper-figure-kit.git
@@ -173,7 +175,7 @@ paper-figure-kit/
 └── pyproject.toml
 ```
 
-Tests: `pip install -e ".[dev]" && pytest -q` — 8 cases, no display needed; CI runs 3.9 and 3.12.
+Tests: `pip install -e ".[dev]" && pytest -q` — 10 cases including a CJK missing-glyph check, no display needed; CI runs 3.9 and 3.12.
 
 ## Notes
 

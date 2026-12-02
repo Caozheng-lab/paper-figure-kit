@@ -148,10 +148,12 @@ def find(preferred: Optional[str] = None) -> tuple[str, Optional[Path]]:
                 return name, path
         raise FontNotFoundError(f"指定的字体 {preferred!r} 不存在或无法加载。\n\n{_HELP}")
 
-    # 1）先查 matplotlib 已注册的字体（最快，跨平台一致）
-    for name, path in _registered_families().items():
-        if name in KNOWN_NAMES:
-            return name, path
+    # 1）先查 matplotlib 已注册的字体，按 KNOWN_NAMES 的偏好顺序挑
+    #    （ttflist 的遍历顺序不可控，直接迭代会把宋体当成首选）
+    registered = _registered_families()
+    for name in KNOWN_NAMES:
+        if name in registered:
+            return name, registered[name]
 
     # 2）再按各平台字体目录 + 常见文件名兜底
     for name, filename in _FILE_CANDIDATES:
