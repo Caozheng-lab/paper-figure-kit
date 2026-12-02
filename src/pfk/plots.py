@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Mapping, Sequence, Union
 
 import numpy as np
@@ -29,6 +30,30 @@ def _vector(values: ArrayLike, name: str, *, min_size: int = 1) -> np.ndarray:
         raise ValueError(f"{name} 必须是一维数组，当前形状为 {arr.shape}")
     if arr.size < min_size:
         raise ValueError(f"{name} 至少需要 {min_size} 个数据点")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name} 包含 NaN 或无穷值")
+    return arr
+
+
+def _matrix(values: ArrayLike, name: str) -> np.ndarray:
+    """Convert plotting input to a finite, non-empty 2-D float array."""
+    arr = np.asarray(values, dtype=float)
+    if arr.ndim != 2:
+        raise ValueError(f"{name} 必须是二维矩阵（行 × 列），当前形状为 {arr.shape}")
+    if arr.size == 0:
+        raise ValueError(f"{name} 不能是空矩阵")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name} 包含 NaN 或无穷值")
+    return arr
+
+
+def _points(values: ArrayLike, name: str) -> np.ndarray:
+    """Convert plotting input to a finite, non-empty N×2 array of (x, y) points."""
+    arr = np.asarray(values, dtype=float)
+    if arr.ndim != 2 or arr.shape[1] != 2:
+        raise ValueError(f"{name} 必须是 N×2 的 (x, y) 坐标数组，当前形状为 {arr.shape}")
+    if arr.shape[0] == 0:
+        raise ValueError(f"{name} 不能为空")
     if not np.all(np.isfinite(arr)):
         raise ValueError(f"{name} 包含 NaN 或无穷值")
     return arr
@@ -177,7 +202,13 @@ def heatmap(
 ) -> tuple[Figure, Axes]:
     """参数敏感性热力图（如 pm × pdf 网格）。"""
     fig, ax = _figure(ax, preset)
-    data = np.asarray(matrix, dtype=float)
+    data = _matrix(matrix, "matrix")
+    if len(x_labels) != data.shape[1]:
+        raise ValueError(f"x_labels 有 {len(x_labels)} 个，但矩阵有 {data.shape[1]} 列")
+    if len(y_labels) != data.shape[0]:
+        raise ValueError(f"y_labels 有 {len(y_labels)} 个，但矩阵有 {data.shape[0]} 行")
+    if vmin is not None and vmax is not None and vmin >= vmax:
+        raise ValueError(f"vmin 必须小于 vmax，当前 vmin={vmin}、vmax={vmax}")
 
     image = ax.imshow(
         data,
@@ -236,18 +267,28 @@ def dual_axis(
     """双 y 轴：左边看覆盖率，右边看耗时/节点数这类不同量纲的指标。"""
     fig, ax = _figure(ax, preset)
     colors = _colors()
+    x = _vector(x, "x")
+    if not left and not right:
+        raise ValueError("left 和 right 至少要有一个系列")
+
+    for name, mapping in (("left", left), ("right", right)):
+        for label, y in mapping.items():
+            arr = _vector(y, f"{name}[{label!r}]")
+            if arr.size != x.size:
+                raise ValueError(f"{name}[{label!r}] 长度 {arr.size} 与 x 长度 {x.size} 不一致")
+
     twin = ax.twinx()
     handles = []
 
     for i, (label, y) in enumerate(left.items()):
-        h, = ax.plot(np.asarray(x, float), np.asarray(y, float), color=colors[i % len(colors)], label=label)
+        h, = ax.plot(x, np.asarray(y, float), color=colors[i % len(colors)], label=label)
         handles.append(h)
     ax.set_ylabel(left_label)
 
     offset = len(left)
     for i, (label, y) in enumerate(right.items()):
         h, = twin.plot(
-            np.asarray(x, float),
+            x,
             np.asarray(y, float),
             color=colors[(offset + i) % len(colors)],
             linestyle="--",
@@ -280,13 +321,27 @@ def errorbar_line(
     """带误差棒的折线：小样本实验、多种方法横向对比。"""
     fig, ax = _figure(ax, preset)
     colors = _colors()
-    x = np.asarray(x, dtype=float)
+    x = _vector(x, "x")
+
+    if not series:
+        raise ValueError("series 不能为空")
+    missing = [label for label in series if label not in err]
+    if missing:
+        raise ValueError("err 里缺少这些系列的误差数据：%s" % "、".join(repr(m) for m in missing))
 
     for i, (label, y) in enumerate(series.items()):
+        y = _vector(y, f"series[{label!r}]")
+        e = _vector(err[label], f"err[{label!r}]")
+        if y.size != x.size:
+            raise ValueError(f"series[{label!r}] 长度 {y.size} 与 x 长度 {x.size} 不一致")
+        if e.size != x.size:
+            raise ValueError(f"err[{label!r}] 长度 {e.size} 与 x 长度 {x.size} 不一致")
+        if np.any(e < 0):
+            raise ValueError(f"err[{label!r}] 不能包含负值")
         ax.errorbar(
             x,
-            np.asarray(y, dtype=float),
-            yerr=np.asarray(err[label], dtype=float),
+            y,
+            yerr=e,
             fmt="-o",
             ms=3.2,
             lw=plt.rcParams["lines.linewidth"],
@@ -316,9 +371,13 @@ def grid_subplots(
     **subplots_kw,
 ) -> tuple[Figure, np.ndarray]:
     """多子图：一次建好，返回展平后的 axes 数组。"""
+    if int(nrows) < 1 or int(ncols) < 1:
+        raise ValueError(f"nrows / ncols 必须 ≥ 1，当前为 {nrows} × {ncols}")
+    if not math.isfinite(float(width_scale)) or float(width_scale) <= 0:
+        raise ValueError(f"width_scale 必须是有限正数，当前为 {width_scale!r}")
     p = style.get_preset(preset)
     width = p.width * width_scale
-    height = height if height is not None else p.height * nrows * 0.85
+    height = style._positive(height, "height") if height is not None else p.height * nrows * 0.85
     fig, axes = plt.subplots(
         nrows,
         ncols,
@@ -408,9 +467,15 @@ def deployment_map(
     """
     fig, ax = _figure(ax, preset)
     colors = _colors()
-    cand = np.asarray(candidates, dtype=float)
-    pts = np.asarray(grid, dtype=float)
-    picked = np.asarray(chosen, dtype=int)
+    cand = _points(candidates, "candidates")
+    pts = _points(grid, "grid")
+    picked = np.atleast_1d(np.asarray(chosen, dtype=int))
+    if picked.size == 0:
+        raise ValueError("chosen 不能为空")
+    if picked.min() < 0 or picked.max() >= len(cand):
+        raise ValueError(f"chosen 索引必须在 0~{len(cand) - 1} 之间，当前为 {picked.min()}~{picked.max()}")
+    if not math.isfinite(float(reach)) or float(reach) <= 0:
+        raise ValueError(f"reach 必须是有限正数，当前为 {reach!r}")
 
     ax.scatter(pts[:, 0], pts[:, 1], s=9, marker="s", color="#cfcfcf", linewidth=0, label="监测点")
     ax.scatter(

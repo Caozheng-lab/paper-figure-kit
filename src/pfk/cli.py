@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+import tempfile
 import warnings
+from pathlib import Path
 
 import matplotlib
 
@@ -54,26 +56,34 @@ def _cmd_doctor(_: argparse.Namespace) -> int:
     print(f"  Python      : {info['python']}")
     print(f"  中文字体数  : {len(info['known_fonts'])}")
     print(f"  当前 sans   : {info['current_sans']}")
-    print(f"  PDF 字体类型: {info['pdf_fonttype']}（42 = TrueType，已嵌入）")
+    print(f"  PDF 字体类型: {info['pdf_fonttype']}（TrueType 输出）")
 
     if not info["known_fonts"]:
         print("\n[FAIL] 没找到中文字体，中文会渲染成方块。")
         print(fonts._HELP)
         return 1
 
-    # 真正画一遍，捕获 matplotlib 的缺字警告
+    # 真导出一份 PDF，再检查里面有没有嵌入字体文件；只看 rcParams 不算验证
     style.apply("cn-thesis")
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        fig = plt.figure(figsize=(3.2, 1.0))
-        fig.text(0.03, 0.55, "中文渲染测试：覆盖率 ±0.5%，$R^2$=0.98", fontsize=9)
-        fig.canvas.draw()
+    missing: list[str] = []
+    embedded = False
+    with tempfile.TemporaryDirectory() as tmpdir:
+        pdf = Path(tmpdir) / "doctor.pdf"
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            fig = plt.figure(figsize=(3.2, 1.0))
+            fig.text(0.03, 0.55, "中文渲染测试：覆盖率 ±0.5%，$R^2$=0.98", fontsize=9)
+            fig.savefig(pdf, format="pdf")
+            plt.close(fig)
+
         missing = [
             str(item.message)
             for item in caught
             if "Glyph" in str(item.message) or "missing from font" in str(item.message)
         ]
-        plt.close(fig)
+
+        data = pdf.read_bytes() if pdf.exists() else b""
+        embedded = data.startswith(b"%PDF") and (b"/FontFile2" in data or b"/FontFile3" in data)
 
     if missing:
         print(f"\n[FAIL] 渲染时有 {len(missing)} 处缺字：")
@@ -81,7 +91,12 @@ def _cmd_doctor(_: argparse.Namespace) -> int:
             print(f"  {msg}")
         return 1
 
-    print("\n[ OK ] 中文渲染正常，字体已嵌入 PDF。")
+    if not embedded:
+        print("\n[FAIL] 导出的 PDF 里没有找到嵌入的字体文件（/FontFile2 或 /FontFile3）。")
+        print("      投稿系统通常会因为未嵌字体退稿；确认 matplotlib 的 pdf.fonttype=42 没有被覆盖。")
+        return 1
+
+    print("\n[ OK ] 中文渲染正常，PDF 里已嵌入 TrueType 字体（/FontFile2）。")
     print("提示：投稿前用 `style.save(fig, 'fig')` 会同时输出 300 dpi PNG 与矢量 PDF。")
     return 0
 

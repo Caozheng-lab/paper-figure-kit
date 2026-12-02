@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -97,6 +98,8 @@ def apply(
     tight=True 会裁掉多余留白，但导出宽度就不再严格等于预设宽度。
     """
     p = get_preset(preset)
+    if palette not in PALETTES:
+        raise ValueError(f"未知配色 {palette!r}，可选：{', '.join(PALETTES)}")
     fonts.setup(font)
 
     rcParams.update(
@@ -132,7 +135,7 @@ def apply(
             "ytick.major.size": 3,
             "xtick.major.width": p.linewidth,
             "ytick.major.width": p.linewidth,
-            "axes.prop_cycle": cycler(color=PALETTES.get(palette, PALETTES["okabe-ito"])),
+            "axes.prop_cycle": cycler(color=PALETTES[palette]),
             "image.cmap": "YlGnBu",
         }
     )
@@ -144,16 +147,34 @@ def apply(
     return p
 
 
+def _positive(value: float | int, name: str) -> float:
+    """校验正数入参，错误信息带出实际值和期望范围。"""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} 必须是数字，当前为 {value!r}") from None
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError(f"{name} 必须是有限正数（> 0），当前为 {value!r}")
+    return number
+
+
 def figsize(
     preset: str | Preset = "cn-thesis",
     *,
     height: float | None = None,
     ratio: float | None = None,
 ) -> tuple[float, float]:
-    """取预设宽度，按需覆盖高度或按宽高比算高度。"""
+    """取预设宽度，按需覆盖高度或按宽高比算高度。
+
+    height 优先于 ratio；两者都必须是有限正数，否则直接报错而不是静默忽略。
+    """
     p = get_preset(preset)
-    if height is None:
-        height = (p.width / ratio) if ratio else p.height
+    if height is not None:
+        height = _positive(height, "height")
+    elif ratio is not None:
+        height = p.width / _positive(ratio, "ratio")
+    else:
+        height = p.height
     return (p.width, height)
 
 

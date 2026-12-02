@@ -152,13 +152,15 @@ fig, ax = plots.heatmap(matrix, x_labels, y_labels, cbar_label="覆盖率")
 
 **Linux 服务器**：`apt install fonts-noto-cjk` 就够了。这个包装的是 `NotoSansCJK-Regular.ttc` 合集，matplotlib 读合集会展开成 `Noto Sans CJK SC/JP/KR/TC/HK` 五个家族名，工具会自动认其中一个（优先 SC），不用手写 `font.sans-serif`。
 
-**投稿要求嵌入字体**：默认已经是 `pdf.fonttype=42`（TrueType 嵌入），不要改成 3（Type 3 不嵌入，会被退稿）。
+**投稿要求嵌入字体**：默认 `pdf.fonttype=42`；`pfk doctor` 会真的导出一份 PDF，检查文件里有没有 `/FontFile2`（嵌入的 TrueType 子集），而不是只看配置值写了多少。不要改成 3（Type 3 不嵌入，会被退稿）。
 
 **服务器 / 无桌面环境报 Tcl 错误**：设环境变量 `MPLBACKEND=Agg` 再运行；`pfk` 命令行本身已强制 Agg。
 
 **中文和数学符号混排**：中文字体只管汉字，`$R^2$` 这类公式走 mathtext，已验证可共存；`axes.unicode_minus=False` 解决负号变方块。
 
 **图放进 Word 后被拉伸**：按目标宽度生成（`cn-thesis` 就是 14 cm），插入 Word 后不要再拖拽改尺寸，否则字号就乱了。导出默认不裁剪（`bbox_inches=None`），PNG 宽度就是物理宽度；不要手动加 `tight_layout` + 裁剪，那是把尺寸搞丢的第一步。
+
+**入参写错却报了一串 Matplotlib 堆栈**：绘图 API 会在入口先校验——矩阵不是二维、标签数量和行/列对不上、`err` 少系列或长度不齐、配色名拼错、`ratio` 不是正数，都会直接抛 `ValueError`，写明当前值和可选值，不用再去翻底层异常。
 
 **想要更"满"的构图**：`style.apply(..., tight=True)` 或 `style.save(..., tight=True)` 会裁掉留白，但请自己确认最终宽度仍符合投稿要求。
 
@@ -179,7 +181,7 @@ paper-figure-kit/
 └── pyproject.toml
 ```
 
-测试：`pip install -e ".[dev]" && pytest -q`（13 个用例，含中文缺字检测与入参校验，无显示器也能跑，CI 用 Github Actions 跑 3.9 / 3.12）。
+测试：`pip install -e ".[dev]" && pytest -q`（22 个用例，含中文缺字检测、PDF 字体嵌入检查、导出行为与入参校验；无显示器也能跑。CI 在 `ubuntu-22.04` 上跑 3.9 / 3.12，另在 `windows-latest` 跑一遍轻量矩阵）。
 
 ## 说明
 

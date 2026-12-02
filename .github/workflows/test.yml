@@ -33,3 +33,26 @@ jobs:
           pfk doctor
           pfk gallery --out /tmp/figs
           test -f /tmp/figs/01_convergence.pdf
+
+  windows:
+    # Windows 跑轻量矩阵：验证安装、导入与不依赖中文字体的逻辑。
+    # 字体/缺字/PDF 嵌入这类用例留在上面的 Linux 任务（那里装了 Noto CJK）。
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package
+        run: pip install -e ".[dev]"
+
+      - name: Test
+        run: pytest -q
+
+      - name: Smoke test the CLI
+        shell: pwsh
+        run: |
+          python -m pfk --version
+          python -m pfk presets
