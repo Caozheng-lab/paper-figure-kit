@@ -174,7 +174,7 @@ paper-figure-kit/
 └── pyproject.toml
 ```
 
-Tests: `pip install -e ".[dev]" && pytest -q` — 10 cases including a CJK missing-glyph check, no display needed; CI runs 3.9 and 3.12.
+Tests: `pip install -e ".[dev]" && pytest -q` — 13 cases including a CJK missing-glyph check and input validation, no display needed; CI runs 3.9 and 3.12.
 
 ## Notes
 

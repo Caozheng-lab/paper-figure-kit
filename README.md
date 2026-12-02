@@ -178,7 +178,7 @@ paper-figure-kit/
 └── pyproject.toml
 ```
 
-测试：`pip install -e ".[dev]" && pytest -q`（10 个用例，含中文缺字检测，无显示器也能跑，CI 用 Github Actions 跑 3.9 / 3.12）。
+测试：`pip install -e ".[dev]" && pytest -q`（13 个用例，含中文缺字检测与入参校验，无显示器也能跑，CI 用 Github Actions 跑 3.9 / 3.12）。
 
 ## 说明
 

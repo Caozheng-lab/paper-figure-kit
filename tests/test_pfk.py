@@ -109,7 +109,6 @@ def test_font_list_is_a_list():
     assert isinstance(found, list)
 
 
-
 def test_line_with_band_rejects_mismatched_lengths():
     style.apply("cn-thesis")
     with pytest.raises(ValueError, match="长度"):
