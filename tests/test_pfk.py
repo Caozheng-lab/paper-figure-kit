@@ -107,3 +107,24 @@ def test_cjk_renders_without_missing_glyphs():
 def test_font_list_is_a_list():
     found = fonts.available()
     assert isinstance(found, list)
+
+
+
+def test_line_with_band_rejects_mismatched_lengths():
+    style.apply("cn-thesis")
+    with pytest.raises(ValueError, match="长度"):
+        plots.line_with_band([0, 1, 2], {"GA": [0.1, 0.2]}, xlabel="x")
+
+
+def test_grouped_bar_rejects_empty_series():
+    style.apply("cn-thesis")
+    with pytest.raises(ValueError, match="不能为空"):
+        plots.grouped_bar(["A", "B"], {})
+
+
+def test_scatter_fit_rejects_insufficient_or_nonfinite_data():
+    style.apply("cn-thesis")
+    with pytest.raises(ValueError):
+        plots.scatter_fit([1.0, 1.0], [2.0, 3.0])
+    with pytest.raises(ValueError, match="NaN"):
+        plots.scatter_fit([0.0, 1.0, 2.0], [1.0, float("nan"), 3.0])

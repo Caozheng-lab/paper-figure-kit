@@ -22,6 +22,18 @@ from . import style
 ArrayLike = Union[Sequence[float], np.ndarray]
 
 
+def _vector(values: ArrayLike, name: str, *, min_size: int = 1) -> np.ndarray:
+    """Convert plotting input to a finite, non-empty 1-D float array."""
+    arr = np.asarray(values, dtype=float)
+    if arr.ndim != 1:
+        raise ValueError(f"{name} 必须是一维数组，当前形状为 {arr.shape}")
+    if arr.size < min_size:
+        raise ValueError(f"{name} 至少需要 {min_size} 个数据点")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError(f"{name} 包含 NaN 或无穷值")
+    return arr
+
+
 def _colors() -> list[str]:
     return list(plt.rcParams["axes.prop_cycle"].by_key()["color"])
 
@@ -52,15 +64,21 @@ def line_with_band(
     """
     fig, ax = _figure(ax, preset)
     colors = _colors()
-    x = np.asarray(x, dtype=float)
+    x = _vector(x, "x")
 
+    if not series:
+        raise ValueError("series 不能为空")
     for i, (label, y) in enumerate(series.items()):
         color = colors[i % len(colors)]
-        y = np.asarray(y, dtype=float)
+        y = _vector(y, f"series[{label!r}]")
+        if y.size != x.size:
+            raise ValueError(f"series[{label!r}] 长度 {y.size} 与 x 长度 {x.size} 不一致")
         ax.plot(x, y, color=color, label=label)
 
         if band and label in band:
-            s = np.asarray(band[label], dtype=float)
+            s = _vector(band[label], f"band[{label!r}]")
+            if s.size != x.size or np.any(s < 0):
+                raise ValueError(f"band[{label!r}] 必须与 x 等长且不能包含负值")
             ax.fill_between(x, y - s, y + s, color=color, alpha=band_alpha, linewidth=0)
 
         if mark_last:
@@ -91,10 +109,15 @@ def grouped_bar(
     fig, ax = _figure(ax, preset)
     colors = _colors()
     n = len(series)
+    if n == 0 or len(categories) == 0:
+        raise ValueError("categories 和 series 均不能为空")
     width = 0.8 / n
     x = np.arange(len(categories))
 
-    arrays = {label: np.asarray(values, dtype=float) for label, values in series.items()}
+    arrays = {label: _vector(values, f"series[{label!r}]") for label, values in series.items()}
+    for label, values in arrays.items():
+        if values.size != len(categories):
+            raise ValueError(f"series[{label!r}] 长度 {values.size} 与 categories 长度 {len(categories)} 不一致")
     vmax = max([0.0] + [float(a.max()) for a in arrays.values() if a.size])
     vmin = min([0.0] + [float(a.min()) for a in arrays.values() if a.size])
     span = (vmax - vmin) or 1.0
@@ -323,8 +346,14 @@ def scatter_fit(
     """散点 + 拟合线 + R² 注记：相关性分析一张图说清。"""
     fig, ax = _figure(ax, preset)
     colors = _colors()
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
+    x = _vector(x, "x", min_size=degree + 1)
+    y = _vector(y, "y", min_size=degree + 1)
+    if x.size != y.size:
+        raise ValueError(f"x 长度 {x.size} 与 y 长度 {y.size} 不一致")
+    if not isinstance(degree, int) or degree < 1 or degree >= x.size:
+        raise ValueError("degree 必须是正整数且小于数据点数量")
+    if np.unique(x).size <= degree:
+        raise ValueError("x 的不同取值数量必须大于拟合阶数")
 
     ax.scatter(x, y, s=16, alpha=marker_alpha, color=colors[0], edgecolor="none", label="样本")
 
